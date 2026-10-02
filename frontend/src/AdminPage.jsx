@@ -1,148 +1,149 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 export default function AdminPage() {
-  const [posts, setPosts] = useState([
-    { id: 1, title: "Getting Started with Node.js and Express", category: "Backend", date: "Sep 11, 2026", status: "Published" },
-    { id: 2, title: "Why Vite is Faster Than Traditional Bundlers", category: "Frontend", date: "Sep 10, 2026", status: "Published" },
-    { id: 3, title: "Designing Clean RESTful APIs", category: "Architecture", date: "Sep 08, 2026", status: "Draft" }
-  ]);
+  const [posts, setPosts] = useState([]);
+  const [form, setForm] = useState({
+    title: "",
+    category: "Engineering",
+    author: "Prem Kumar",
+    read_time: "3 min read",
+    image_url: "",
+    content: ""
+  });
+  const [msg, setMsg] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [form, setForm] = useState({ title: "", category: "Backend", content: "" });
-  const [successMsg, setSuccessMsg] = useState("");
+  const loadPosts = () => {
+    fetch("http://localhost:5050/api/posts")
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) setPosts(data);
+      })
+      .catch(err => console.error(err));
+  };
 
-  const handleCreate = (e) => {
+  useEffect(() => {
+    loadPosts();
+  }, []);
+
+  const handlePublish = (e) => {
     e.preventDefault();
     if (!form.title || !form.content) return;
 
-    const newPost = {
-      id: posts.length + 1,
-      title: form.title,
-      category: form.category,
-      date: "Just now",
-      status: "Published"
-    };
-
-    setPosts([newPost, ...posts]);
-    setForm({ title: "", category: "Backend", content: "" });
-    setSuccessMsg("🎉 Post published successfully to mock UI!");
-    setTimeout(() => setSuccessMsg(""), 3000);
-  };
-
-  const handleDelete = (id) => {
-    setPosts(posts.filter(p => p.id !== id));
+    setLoading(true);
+    fetch("http://localhost:5050/api/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form)
+    })
+      .then(async (res) => {
+        const data = await res.json();
+        setLoading(false);
+        if (!res.ok) {
+          setMsg("❌ Error: " + (data.error || "Failed to save"));
+        } else {
+          setMsg("🎉 Post successfully saved to MySQL Database!");
+          setForm({
+            title: "",
+            category: "Engineering",
+            author: "Prem Kumar",
+            read_time: "3 min read",
+            image_url: "",
+            content: ""
+          });
+          loadPosts();
+          setTimeout(() => setMsg(""), 3500);
+        }
+      })
+      .catch(err => {
+        setLoading(false);
+        setMsg("❌ Network Error: " + err.message);
+      });
   };
 
   return (
-    <div className="admin-container">
-      <div className="admin-header">
+    <div className="admin-dashboard">
+      <div className="admin-header-row">
         <div>
-          <Link to="/" className="back-link">← Back to Blog Home</Link>
-          <h1 className="admin-title">Admin Dashboard</h1>
-          <p className="admin-subtitle">Create and manage your micro blog stories</p>
+          <Link to="/" className="back-btn">← Back to Blog Home</Link>
+          <h1 style={{ fontSize: "1.8rem", marginTop: "0.25rem" }}>Admin Database Portal</h1>
+          <p style={{ color: "#64748b", fontSize: "0.9rem" }}>Direct CRUD Operations with MySQL</p>
         </div>
       </div>
 
-      {/* Analytics Stats Cards */}
-      <div className="stats-row">
-        <div className="stat-box">
-          <div className="stat-num">{posts.length}</div>
-          <div className="stat-label">Total Articles</div>
+      <div className="stats-container">
+        <div className="stat-card">
+          <span>Total Database Rows</span>
+          <h3>{posts.length}</h3>
         </div>
-        <div className="stat-box">
-          <div className="stat-num">1.4k</div>
-          <div className="stat-label">Total Views</div>
+        <div className="stat-card">
+          <span>Storage</span>
+          <h3 style={{ color: "#059669" }}>MySQL</h3>
         </div>
-        <div className="stat-box">
-          <div className="stat-num">45</div>
-          <div className="stat-label">Comments</div>
-        </div>
-        <div className="stat-box status-highlight">
-          <div className="stat-num">25%</div>
-          <div className="stat-label">Review Ready</div>
+        <div className="stat-card">
+          <span>Backend Status</span>
+          <h3 style={{ color: "#2563eb" }}>Port 5050</h3>
         </div>
       </div>
 
-      {/* Create Post Form */}
-      <div className="admin-card">
-        <h2>✍️ Create New Blog Post</h2>
-        {successMsg && <div className="alert-success">{successMsg}</div>}
-        
-        <form onSubmit={handleCreate} className="admin-form">
-          <div className="form-group">
-            <label>Post Title</label>
+      <div className="admin-panel">
+        <h2>✍️ Publish New Blog to MySQL</h2>
+        {msg && <div style={{ background: "#ecfdf5", color: "#065f46", padding: "0.75rem", borderRadius: "8px", marginBottom: "1rem", fontWeight: "600" }}>{msg}</div>}
+
+        <form onSubmit={handlePublish}>
+          <div className="form-row">
+            <label>Blog Title *</label>
             <input
               type="text"
-              placeholder="e.g. Master React in 10 Minutes"
+              placeholder="e.g. Scaling Database Queries with Indexing"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               required
             />
           </div>
 
-          <div className="form-group">
-            <label>Category</label>
-            <select
-              value={form.category}
-              onChange={(e) => setForm({ ...form, category: e.target.value })}
-            >
-              <option value="Backend">Backend</option>
-              <option value="Frontend">Frontend</option>
-              <option value="Architecture">Architecture</option>
-              <option value="Database">Database</option>
-            </select>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div className="form-row">
+              <label>Category *</label>
+              <select
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+              >
+                <option value="Engineering">Engineering</option>
+                <option value="Architecture">Architecture</option>
+                <option value="AI & ML">AI & ML</option>
+                <option value="Product">Product</option>
+                <option value="Design">Design</option>
+              </select>
+            </div>
+
+            <div className="form-row">
+              <label>Reading Time</label>
+              <input
+                type="text"
+                placeholder="e.g. 3 min read"
+                value={form.read_time}
+                onChange={(e) => setForm({ ...form, read_time: e.target.value })}
+              />
+            </div>
           </div>
 
-          <div className="form-group">
-            <label>Content (Short Story)</label>
+          <div className="form-row">
+            <label>Full Content *</label>
             <textarea
               rows="4"
-              placeholder="Write your micro blog post here..."
+              placeholder="Write the complete blog story here..."
               value={form.content}
               onChange={(e) => setForm({ ...form, content: e.target.value })}
               required
             ></textarea>
           </div>
 
-          <button type="submit" className="btn-primary">Publish Story</button>
+          <button type="submit" className="btn-primary-action" disabled={loading}>
+            {loading ? "Saving to MySQL..." : "🚀 Publish Post to MySQL"}
+          </button>
         </form>
-      </div>
-
-      {/* Manage Posts Table */}
-      <div className="admin-card">
-        <h2>📋 Manage Posts</h2>
-        <div className="table-responsive">
-          <table className="posts-table">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Category</th>
-                <th>Date</th>
-                <th>Status</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {posts.map((p) => (
-                <tr key={p.id}>
-                  <td className="font-semibold">{p.title}</td>
-                  <td><span className="badge">{p.category}</span></td>
-                  <td>{p.date}</td>
-                  <td>
-                    <span className={`status-pill ${p.status === "Published" ? "pub" : "draft"}`}>
-                      {p.status}
-                    </span>
-                  </td>
-                  <td>
-                    <button onClick={() => handleDelete(p.id)} className="btn-delete">
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </div>
     </div>
   );
