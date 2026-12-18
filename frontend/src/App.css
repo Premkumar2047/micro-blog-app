@@ -1,3 +1,4 @@
+
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 * {
@@ -29,6 +30,7 @@ body {
 }
 
 /* Navbar */
+
 .navbar {
   background: #ffffff;
   border-bottom: 1px solid var(--border);
@@ -109,6 +111,7 @@ body {
 }
 
 /* Split Hero Section */
+
 .hero-split {
   max-width: 1200px;
   margin: 2.5rem auto 3rem auto;
@@ -144,6 +147,7 @@ body {
 .hero-heading span {
   background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -155,6 +159,7 @@ body {
 }
 
 /* Search Bar with button */
+
 .search-box {
   display: flex;
   align-items: center;
@@ -214,6 +219,7 @@ body {
 }
 
 /* Featured Story Spotlight Card */
+
 .featured-card {
   background: white;
   border: 1px solid var(--border);
@@ -297,6 +303,7 @@ body {
 }
 
 /* Category Filter Tabs Bar */
+
 .filter-wrapper {
   max-width: 1200px;
   margin: 0 auto 2rem auto;
@@ -343,6 +350,7 @@ body {
 }
 
 /* Cards Grid */
+
 .articles-section {
   max-width: 1200px;
   margin: 0 auto;
@@ -438,6 +446,7 @@ body {
 }
 
 /* Admin Dashboard UI */
+
 .admin-dashboard {
   max-width: 1000px;
   margin: 2rem auto;
@@ -569,11 +578,14 @@ body {
   cursor: pointer;
 }
 
+/* Responsive Design */
+
 @media (max-width: 960px) {
   .hero-split {
     grid-template-columns: 1fr;
     gap: 2rem;
   }
+
   .articles-grid {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -583,9 +595,11 @@ body {
   .hero-heading {
     font-size: 2.1rem;
   }
+
   .articles-grid {
     grid-template-columns: 1fr;
   }
+
   .stats-container {
     grid-template-columns: 1fr;
   }
