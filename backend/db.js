@@ -1,10 +1,11 @@
+
 const mysql = require("mysql2");
 
-// XAMPP MySQL Connection
 const db = mysql.createPool({
-    host: "localhost",
-    user: "root",
-    password: "", // XAMPP ka default password blank hota hai
+    host: "127.0.0.1",
+    port: 3306,
+    user: "microblog_app",
+    password: process.env.DB_PASSWORD,
     database: "micro_blog",
     waitForConnections: true,
     connectionLimit: 10,
@@ -13,9 +14,9 @@ const db = mysql.createPool({
 
 db.getConnection((err, connection) => {
     if (err) {
-        console.error("❌ MySQL Connection Failed:", err.message);
+        console.error("❌ MySQL Connection Failed:", err.code, err.message);
     } else {
-        console.log(" Connected to MySQL Database successfully! ✅");
+        console.log("✅ Connected to MySQL Database successfully!");
         connection.release();
     }
 });

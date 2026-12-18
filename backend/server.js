@@ -1,19 +1,40 @@
+
 const express = require("express");
 const cors = require("cors");
 const db = require("./db");
 
-const app = express();
+const {
+    installAuth,
+    requireAdmin,
+    allowedOrigins
+} = require("./auth");
 
-app.use(cors());
+const app = express();
+const PORT = 5050;
+
+app.use(cors({
+    origin: allowedOrigins,
+    credentials: true
+}));
+
 app.use(express.json());
 
-// Har request ko terminal mein print karega
+// Admin Authentication
+installAuth(app);
+
+// Protect Create, Update and Delete APIs
+app.use("/api/posts", requireAdmin);
+
+// Request Logger
 app.use((req, res, next) => {
-    console.log(`📡 Incoming: [${req.method}] ${req.url}`);
+    console.log(`📡 [${req.method}] ${req.url}`);
     next();
 });
 
-// Table setup
+const DEFAULT_IMAGE =
+    "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=600&auto=format&fit=crop&q=80";
+
+// Create Posts Table
 const createTableQuery = `
 CREATE TABLE IF NOT EXISTS posts (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -28,17 +49,32 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 `;
 
-db.query(createTableQuery, (err) => {
-    if (err) {
-        console.error("❌ Table creation error:", err.message);
-    } else {
-        console.log("✅ 'posts' table ready in MySQL!");
-    }
+// Validate Blog Data
+function validPost(body) {
+    return (
+        typeof body.title === "string" &&
+        typeof body.category === "string" &&
+        typeof body.content === "string" &&
+        body.title.trim().length > 0 &&
+        body.title.length <= 255 &&
+        body.category.trim().length > 0 &&
+        body.category.length <= 100 &&
+        body.content.trim().length > 0
+    );
+}
+
+// Health Check
+app.get("/", (req, res) => {
+    res.json({
+        message: "Dev Pulse Backend is running!",
+        port: PORT
+    });
 });
 
 // GET All Posts
 app.get("/api/posts", (req, res) => {
     const { category, search } = req.query;
+
     let sql = "SELECT * FROM posts WHERE 1=1";
     const params = [];
 
@@ -48,46 +84,211 @@ app.get("/api/posts", (req, res) => {
     }
 
     if (search) {
-        sql += " AND (title LIKE ? OR excerpt LIKE ? OR category LIKE ?)";
-        const searchTerm = `%${search}%`;
-        params.push(searchTerm, searchTerm, searchTerm);
+        sql += ` AND (
+            title LIKE ? OR
+            excerpt LIKE ? OR
+            category LIKE ? OR
+            content LIKE ?
+        )`;
+
+        const term = `%${search}%`;
+        params.push(term, term, term, term);
     }
 
     sql += " ORDER BY id DESC";
 
     db.query(sql, params, (err, results) => {
         if (err) {
-            console.error(err);
-            return res.status(500).json([]);
+            console.error(err.message);
+            return res.status(500).json({
+                error: "Failed to load posts"
+            });
         }
-        res.json(results || []);
+
+        res.json(results);
     });
 });
 
-// POST Create Post
+// GET Single Post
+app.get("/api/posts/:id", (req, res) => {
+    db.query(
+        "SELECT * FROM posts WHERE id = ?",
+        [req.params.id],
+        (err, results) => {
+            if (err) {
+                return res.status(500).json({
+                    error: "Failed to load post"
+                });
+            }
+
+            if (!results.length) {
+                return res.status(404).json({
+                    error: "Post not found"
+                });
+            }
+
+            res.json(results[0]);
+        }
+    );
+});
+
+// POST - Create Post
 app.post("/api/posts", (req, res) => {
-    const { title, category, content, author, read_time, image_url } = req.body;
+    const body = req.body || {};
 
-    const defaultImg = image_url || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=600&auto=format&fit=crop&q=80";
-    const defaultAuthor = author || "Prem Kumar";
-    const defaultReadTime = read_time || "3 min read";
-    const defaultExcerpt = content.substring(0, 100) + "...";
+    if (!validPost(body)) {
+        return res.status(400).json({
+            error: "Valid title, category and content are required"
+        });
+    }
 
-    const sql = `INSERT INTO posts (title, category, excerpt, content, author, read_time, image_url) VALUES (?, ?, ?, ?, ?, ?, ?)`;
-    const params = [title, category, defaultExcerpt, content, defaultAuthor, defaultReadTime, defaultImg];
+    const {
+        title,
+        category,
+        content,
+        author,
+        read_time,
+        image_url
+    } = body;
 
-    db.query(sql, params, (err, result) => {
+    const excerpt = content.substring(0, 100) +
+        (content.length > 100 ? "..." : "");
+
+    const sql = `
+        INSERT INTO posts
+        (title, category, excerpt, content,
+         author, read_time, image_url)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    db.query(sql, [
+        title.trim(),
+        category,
+        excerpt,
+        content,
+        author || "Prem Kumar",
+        read_time || "3 min read",
+        image_url || DEFAULT_IMAGE
+    ], (err, result) => {
         if (err) {
-            console.error("❌ SQL Insert Error:", err.message);
-            return res.status(500).json({ error: err.message });
+            console.error("Insert Error:", err.message);
+
+            return res.status(500).json({
+                error: "Failed to create post"
+            });
         }
-        console.log("🎉 New post saved to MySQL! ID:", result.insertId);
-        res.status(201).json({ message: "Post created successfully!", postId: result.insertId });
+
+        res.status(201).json({
+            message: "Post created successfully!",
+            postId: result.insertId
+        });
     });
 });
 
-// Port 5050 use kar rahe hain (Mac AirPlay conflict fix)
-const PORT = 5050;
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
+// PUT - Update Post
+app.put("/api/posts/:id", (req, res) => {
+    const body = req.body || {};
+
+    if (!validPost(body)) {
+        return res.status(400).json({
+            error: "Valid title, category and content are required"
+        });
+    }
+
+    const {
+        title,
+        category,
+        content,
+        author,
+        read_time,
+        image_url
+    } = body;
+
+    const excerpt = content.substring(0, 100) +
+        (content.length > 100 ? "..." : "");
+
+    const sql = `
+        UPDATE posts
+        SET title = ?,
+            category = ?,
+            excerpt = ?,
+            content = ?,
+            author = COALESCE(?, author),
+            read_time = COALESCE(?, read_time),
+            image_url = COALESCE(?, image_url)
+        WHERE id = ?
+    `;
+
+    db.query(sql, [
+        title.trim(),
+        category,
+        excerpt,
+        content,
+        author || null,
+        read_time || null,
+        image_url || null,
+        req.params.id
+    ], (err, result) => {
+        if (err) {
+            console.error("Update Error:", err.message);
+
+            return res.status(500).json({
+                error: "Failed to update post"
+            });
+        }
+
+        if (!result.affectedRows) {
+            return res.status(404).json({
+                error: "Post not found"
+            });
+        }
+
+        res.json({
+            message: "Post updated successfully!"
+        });
+    });
 });
+
+// DELETE - Remove Post
+app.delete("/api/posts/:id", (req, res) => {
+    db.query(
+        "DELETE FROM posts WHERE id = ?",
+        [req.params.id],
+        (err, result) => {
+            if (err) {
+                console.error("Delete Error:", err.message);
+
+                return res.status(500).json({
+                    error: "Failed to delete post"
+                });
+            }
+
+            if (!result.affectedRows) {
+                return res.status(404).json({
+                    error: "Post not found"
+                });
+            }
+
+            res.json({
+                message: "Post deleted successfully!"
+            });
+        }
+    );
+});
+
+// Start Server
+db.query(createTableQuery, (err) => {
+    if (err) {
+        console.error("❌ Table Error:", err.message);
+        process.exit(1);
+    }
+
+    console.log("✅ Posts table ready in MySQL!");
+
+    app.listen(PORT, "127.0.0.1", () => {
+        console.log("🚀 Dev Pulse Backend Started!");
+        console.log(`✅ Server running on http://localhost:${PORT}`);
+        console.log("🔐 Admin Authentication Enabled");
+    });
+});
+
